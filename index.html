@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 스페이스 닷지</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            font-family: 'Courier New', monospace;
+            background: #000000;
+            color: white;
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI 오버레이 */
+        #ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        #title {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: clamp(24px, 5vw, 48px);
+            font-weight: bold;
+            color: #00ffff;
+            text-shadow: 
+                0 0 20px #00ffff,
+                0 0 40px #00ffff,
+                0 0 60px #ff00ff;
+            animation: glow 2s ease-in-out infinite alternate;
+            pointer-events: none;
+        }
+
+        @keyframes glow {
+            from {
+                text-shadow: 
+                    0 0 20px #00ffff,
+                    0 0 40px #00ffff,
+                    0 0 60px #ff00ff;
+            }
+            to {
+                text-shadow: 
+                    0 0 30px #00ffff,
+                    0 0 60px #00ffff,
+                    0 0 90px #ff00ff;
+            }
+        }
+
+        #scoreBoard {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: clamp(18px, 3vw, 32px);
+            font-weight: bold;
+            padding: 15px 30px;
+            background: rgba(0, 255, 255, 0.1);
+            border: 3px solid #00ffff;
+            border-radius: 15px;
+            color: #00ffff;
+            text-shadow: 0 0 15px #00ffff;
+            box-shadow: 
+                0 0 20px rgba(0, 255, 255, 0.5),
+                inset 0 0 20px rgba(0, 255, 255, 0.1);
+            pointer-events: none;
+        }
+
+        #startBtn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 20px 60px;
+            font-size: clamp(18px, 3vw, 28px);
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #ff00ff 0%, #00ffff 100%);
+            color: #000;
+            border: 3px solid #00ffff;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            box-shadow: 
+                0 0 30px rgba(255, 0, 255, 0.8),
+                0 0 50px rgba(0, 255, 255, 0.6);
+            transition: all 0.3s ease;
+            pointer-events: auto;
+        }
+
+        #startBtn:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            box-shadow: 
+                0 0 40px rgba(255, 0, 255, 1),
+                0 0 70px rgba(0, 255, 255, 1);
+        }
+
+        #startBtn:disabled {
+            display: none;
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: clamp(12px, 2vw, 18px);
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+            text-align: center;
+            pointer-events: none;
+            animation: blink 3s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* 관리자 버튼 */
+        #adminBtn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, rgba(255, 0, 255, 0.3), rgba(0, 255, 255, 0.3));
+            border: 2px solid #00ffff;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            transition: all 0.3s ease;
+            z-index: 200;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+            pointer-events: auto;
+        }
+
+        #adminBtn:hover {
+            transform: rotate(90deg) scale(1.1);
+            box-shadow: 0 0 25px rgba(255, 0, 255, 0.8);
+        }
+
+        /* 랭킹 팝업 */
+        #rankingModal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        #rankingContent {
+            background: linear-gradient(135deg, #1a0a2e 0%, #0a0a1f 100%);
+            padding: 30px;
+            border-radius: 20px;
+            border: 3px solid #ff00ff;
+            box-shadow: 
+                0 0 30px rgba(255, 0, 255, 0.8),
+                0 0 60px rgba(0, 255, 255, 0.6);
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            text-align: center;
+        }
+
+        #rankingContent h2 {
+            color: #00ffff;
+            font-size: 32px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #00ffff;
+        }
+
+        #nameInput {
+            width: 80%;
+            padding: 12px;
+            margin: 20px 0;
+            font-size: 18px;
+            font-family: 'Courier New', monospace;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            color: white;
+            text-align: center;
+        }
+
+        #nameInput:focus {
+            outline: none;
+            border-color: #ff00ff;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.5);
+        }
+
+        #submitBtn, #closeBtn {
+            padding: 12px 30px;
+            margin: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #ff00ff 0%, #00ffff 100%);
+            color: #0a0a1f;
+            border: 2px solid #00ffff;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #submitBtn:hover, #closeBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.8);
+        }
+
+        #rankingList {
+            margin-top: 30px;
+            text-align: left;
+        }
+
+        .rankItem {
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid #00ffff;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .rankItem.top3 {
+            background: rgba(255, 0, 255, 0.2);
+            border-left-color: #ff00ff;
+        }
+
+        .rankItem.myRank {
+            background: rgba(0, 255, 255, 0.2);
+            border: 2px solid #00ffff;
+            border-left-width: 4px;
+        }
+
+        .rankNumber {
+            font-size: 20px;
+            font-weight: bold;
+            color: #ff00ff;
+            min-width: 40px;
+        }
+
+        .rankName {
+            flex: 1;
+            color: #00ffff;
+            font-size: 18px;
+        }
+
+        .rankScore {
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .rankTime {
+            color: #aaaaaa;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+
+        /* 관리자 모달 */
+        #adminModal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        #adminContent {
+            background: linear-gradient(135deg, #1a0a2e 0%, #0a0a1f 100%);
+            padding: 30px;
+            border-radius: 20px;
+            border: 3px solid #ff00ff;
+            box-shadow: 
+                0 0 30px rgba(255, 0, 255, 0.8),
+                0 0 60px rgba(0, 255, 255, 0.6);
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            text-align: center;
+        }
+
+        #adminContent h2 {
+            color: #00ffff;
+            font-size: 28px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #00ffff;
+        }
+
+        .adminInput {
+            width: 80%;
+            padding: 12px;
+            margin: 10px 0;
+            font-size: 16px;
+            font-family: 'Courier New', monospace;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            color: white;
+            text-align: center;
+        }
+
+        .adminInput:focus {
+            outline: none;
+            border-color: #ff00ff;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.5);
+        }
+
+        #adminLoginBtn, #adminCloseBtn, #adminLogoutBtn {
+            padding: 12px 30px;
+            margin: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #ff00ff 0%, #00ffff 100%);
+            color: #0a0a1f;
+            border: 2px solid #00ffff;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #adminLoginBtn:hover, #adminCloseBtn:hover, #adminLogoutBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.8);
+        }
+
+        #adminPanel {
+            display: none;
+        }
+
+        #adminRankingList {
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+
+        .adminRankItem {
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid #00ffff;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .deleteBtn {
+            padding: 6px 12px;
+            font-size: 12px;
+            background: linear-gradient(135deg, #ff0000 0%, #ff6b6b 100%);
+            color: white;
+            border: 1px solid #ff0000;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .deleteBtn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.8);
+        }
+
+        #deleteAllBtn {
+            padding: 12px 30px;
+            margin: 20px 10px;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #ff0000 0%, #ff6b6b 100%);
+            color: white;
+            border: 2px solid #ff0000;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #deleteAllBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <!-- 관리자 버튼 -->
+    <button id="adminBtn">⚙️</button>
+
+    <!-- UI 오버레이 -->
+    <div id="ui-overlay">
+        <div id="title">🚀 3D 스페이스 닷지 🚀</div>
+        <div id="scoreBoard">점수: 0</div>
+        <button id="startBtn">Start</button>
+        <div id="instructions">
+            ⬅️ ➡️ 방향키 또는 A, D 키로 움직이세요
+        </div>
+    </div>
+
+    <!-- 3D 캔버스 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 랭킹 팝업 -->
+    <div id="rankingModal">
+        <div id="rankingContent">
+            <h2>🏆 게임 오버 🏆</h2>
+            <div id="gameResult"></div>
+            <input type="text" id="nameInput" placeholder="이름을 입력하세요" maxlength="10">
+            <br>
+            <button id="submitBtn">점수 저장</button>
+            <button id="closeBtn">닫기</button>
+            <div id="rankingList"></div>
+        </div>
+    </div>
+
+    <!-- 관리자 모달 -->
+    <div id="adminModal">
+        <div id="adminContent">
+            <div id="adminLogin">
+                <h2>⚙️ 관리자 로그인 ⚙️</h2>
+                <input type="text" id="adminId" class="adminInput" placeholder="아이디">
+                <input type="password" id="adminPw" class="adminInput" placeholder="비밀번호">
+                <br>
+                <button id="adminLoginBtn">로그인</button>
+                <button id="adminCloseBtn">닫기</button>
+            </div>
+
+            <div id="adminPanel">
+                <h2>🔧 관리자 패널 🔧</h2>
+                <button id="deleteAllBtn">전체 기록 삭제</button>
+                <button id="adminLogoutBtn">로그아웃</button>
+                <div id="adminRankingList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script type="module">
+        // Firebase 초기화
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+        import { getDatabase, ref, push, onValue, query, orderByChild, remove } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAR535RYpSNa_4XXwQTIIQ1QXzlpPe1-OE",
+            authDomain: "test1-60225.firebaseapp.com",
+            databaseURL: "https://test1-60225-default-rtdb.firebaseio.com",
+            projectId: "test1-60225",
+            storageBucket: "test1-60225.firebasestorage.app",
+            messagingSenderId: "1056450909492",
+            appId: "1:1056450909492:web:e491b11649922620f30161"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+
+        // DOM 요소
+        const startBtn = document.getElementById('startBtn');
+        const scoreBoard = document.getElementById('scoreBoard');
+        const rankingModal = document.getElementById('rankingModal');
+        const nameInput = document.getElementById('nameInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const closeBtn = document.getElementById('closeBtn');
+        const gameResult = document.getElementById('gameResult');
+        const rankingList = document.getElementById('rankingList');
+        const adminBtn = document.getElementById('adminBtn');
+        const adminModal = document.getElementById('adminModal');
+        const adminLogin = document.getElementById('adminLogin');
+        const adminPanel = document.getElementById('adminPanel');
+        const adminId = document.getElementById('adminId');
+        const adminPw = document.getElementById('adminPw');
+        const adminLoginBtn = document.getElementById('adminLoginBtn');
+        const adminCloseBtn = document.getElementById('adminCloseBtn');
+        const adminLogoutBtn = document.getElementById('adminLogoutBtn');
+        const deleteAllBtn = document.getElementById('deleteAllBtn');
+        const adminRankingList = document.getElementById('adminRankingList');
+
+        // 게임 변수
+        let score = 0;
+        let gameRunning = false;
+        let gameStartTime = 0;
+        let gameTime = 0;
+        let currentPlayerName = '';
+
+        // Three.js 설정
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x000000, 50, 150);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 15, 30);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ 
+            canvas: document.getElementById('gameCanvas'),
+            antialias: true
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+
+        // 조명
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0x00ffff, 1);
+        directionalLight.position.set(10, 20, 10);
+        directionalLight.castShadow = true;
+        scene.add(directionalLight);
+
+        const pointLight1 = new THREE.PointLight(0xff00ff, 1, 100);
+        pointLight1.position.set(-20, 10, 0);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x00ffff, 1, 100);
+        pointLight2.position.set(20, 10, 0);
+        scene.add(pointLight2);
+
+        // 배경 별 추가
+        const starGeometry = new THREE.BufferGeometry();
+        const starVertices = [];
+        for (let i = 0; i < 1000; i++) {
+            const x = (Math.random() - 0.5) * 200;
+            const y = (Math.random() - 0.5) * 200;
+            const z = (Math.random() - 0.5) * 200;
+            starVertices.push(x, y, z);
+        }
+        starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3 });
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+
+        // 플레이어 (우주선)
+        const playerGeometry = new THREE.ConeGeometry(1, 3, 4);
+        const playerMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x00ffff,
+            emissive: 0x00ffff,
+            emissiveIntensity: 0.5,
+            metalness: 0.8,
+            roughness: 0.2
+        });
+        const player = new THREE.Mesh(playerGeometry, playerMaterial);
+        player.position.set(0, 0, 10);
+        player.rotation.x = Math.PI;
+        player.castShadow = true;
+        scene.add(player);
+
+        // 플레이어 속성
+        const playerSpeed = 0.5;
+        let playerVelocity = 0;
+
+        // 장애물 배열
+        const obstacles = [];
+
+        // 키보드 상태
+        const keys = {
+            left: false,
+            right: false
+        };
+
+        // 키보드 이벤트
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+            if (e.repeat) return;
+            
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = true;
+                e.preventDefault();
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = true;
+                e.preventDefault();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = false;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = false;
+            }
+        });
+
+        // 장애물 생성
+        function createObstacle() {
+            const obstacleTypes = [
+                { geometry: new THREE.SphereGeometry(1.5, 16, 16), color: 0xff00ff },
+                { geometry: new THREE.BoxGeometry(2, 2, 2), color: 0xff6b6b },
+                { geometry: new THREE.OctahedronGeometry(1.5), color: 0xffaa00 },
+                { geometry: new THREE.TetrahedronGeometry(1.8), color: 0xff0000 }
+            ];
+
+            const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+            
+            const material = new THREE.MeshStandardMaterial({ 
+                color: type.color,
+                emissive: type.color,
+                emissiveIntensity: 0.5,
+                metalness: 0.7,
+                roughness: 0.3
+            });
+            
+            const obstacle = new THREE.Mesh(type.geometry, material);
+            obstacle.position.set(
+                (Math.random() - 0.5) * 20,
+                Math.random() * 5,
+                -50
+            );
+            obstacle.castShadow = true;
+            
+            const difficultyMultiplier = 1 + (score / 50);
+            obstacle.userData.speed = (0.3 + Math.random() * 0.3) * difficultyMultiplier;
+            obstacle.userData.rotationSpeed = {
+                x: (Math.random() - 0.5) * 0.1,
+                y: (Math.random() - 0.5) * 0.1,
+                z: (Math.random() - 0.5) * 0.1
+            };
+            
+            scene.add(obstacle);
+            obstacles.push(obstacle);
+        }
+
+        // 플레이어 이동
+        function updatePlayer() {
+            if (keys.left && !keys.right) {
+                playerVelocity = -playerSpeed;
+            } else if (keys.right && !keys.left) {
+                playerVelocity = playerSpeed;
+            } else {
+                playerVelocity = 0;
+            }
+            
+            player.position.x += playerVelocity;
+            
+            // 경계 체크
+            if (player.position.x < -10) player.position.x = -10;
+            if (player.position.x > 10) player.position.x = 10;
+            
+            // 플레이어 기울기
+            player.rotation.z = -playerVelocity * 0.5;
+        }
+
+        // 장애물 업데이트
+        function updateObstacles() {
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obstacle = obstacles[i];
+                obstacle.position.z += obstacle.userData.speed;
+                
+                // 회전
+                obstacle.rotation.x += obstacle.userData.rotationSpeed.x;
+                obstacle.rotation.y += obstacle.userData.rotationSpeed.y;
+                obstacle.rotation.z += obstacle.userData.rotationSpeed.z;
+                
+                // 화면 밖으로 나간 장애물 제거 및 점수 증가
+                if (obstacle.position.z > 15) {
+                    scene.remove(obstacle);
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreBoard.textContent = `점수: ${score}`;
+                }
+            }
+        }
+
+        // 충돌 감지
+        function checkCollision() {
+            const playerBox = new THREE.Box3().setFromObject(player);
+            
+            for (let obstacle of obstacles) {
+                const obstacleBox = new THREE.Box3().setFromObject(obstacle);
+                
+                // 히트박스 여유 공간
+                obstacleBox.min.addScalar(0.3);
+                obstacleBox.max.addScalar(-0.3);
+                
+                if (playerBox.intersectsBox(obstacleBox)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Firebase 저장
+        function saveScore(name, score, time) {
+            const scoresRef = ref(database, 'rankings');
+            push(scoresRef, {
+                name: name,
+                score: score,
+                time: time,
+                timestamp: Date.now()
+            });
+        }
+
+        // 랭킹 로드
+        function loadRankings(currentScore) {
+            const scoresRef = ref(database, 'rankings');
+            const rankingsQuery = query(scoresRef, orderByChild('score'));
+            
+            onValue(rankingsQuery, (snapshot) => {
+                const rankings = [];
+                snapshot.forEach((childSnapshot) => {
+                    rankings.push({
+                        key: childSnapshot.key,
+                        ...childSnapshot.val()
+                    });
+                });
+                
+                rankings.sort((a, b) => b.score - a.score);
+                const top10 = rankings.slice(0, 10);
+                displayRankings(top10, currentScore);
+            }, { onlyOnce: true });
+        }
+
+        // 랭킹 표시
+        function displayRankings(rankings, currentScore) {
+            rankingList.innerHTML = '<h3 style="color: #ff00ff; margin-top: 20px;">🏆 TOP 10 랭킹 🏆</h3>';
+            
+            rankings.forEach((rank, index) => {
+                const rankItem = document.createElement('div');
+                rankItem.className = 'rankItem';
+                
+                if (index < 3) rankItem.classList.add('top3');
+                if (rank.score === currentScore && rank.name === currentPlayerName) {
+                    rankItem.classList.add('myRank');
+                }
+                
+                const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '';
+                
+                rankItem.innerHTML = `
+                    <span class="rankNumber">${medal} ${index + 1}위</span>
+                    <span class="rankName">${rank.name}</span>
+                    <span class="rankScore">${rank.score}점</span>
+                    <span class="rankTime">${rank.time}</span>
+                `;
+                
+                rankingList.appendChild(rankItem);
+            });
+        }
+
+        // 게임 오버
+        function gameOver() {
+            gameRunning = false;
+            
+            gameTime = Math.floor((Date.now() - gameStartTime) / 1000);
+            const minutes = Math.floor(gameTime / 60);
+            const seconds = gameTime % 60;
+            const timeString = minutes > 0 ? `${minutes}분 ${seconds}초` : `${seconds}초`;
+            
+            let message = '';
+            if (score < 10) {
+                const messages = ['아직 워밍업이었나요? 🤔', '다시 도전해보세요! 💪', '연습이 필요해요! 🎮'];
+                message = messages[Math.floor(Math.random() * messages.length)];
+            } else if (score < 30) {
+                const messages = ['괜찮은데요? 👍', '점점 나아지고 있어요! 🌟', '좋은 시작이에요! 🚀'];
+                message = messages[Math.floor(Math.random() * messages.length)];
+            } else if (score < 50) {
+                const messages = ['멋진 실력이에요! 🎯', '훌륭합니다! ⭐', '고수의 향기가... 🔥'];
+                message = messages[Math.floor(Math.random() * messages.length)];
+            } else {
+                const messages = ['우주 최강자! 🏆', '레전드 등극! 👑', '완벽해요! 💎', '신의 손! ✨'];
+                message = messages[Math.floor(Math.random() * messages.length)];
+            }
+            
+            startBtn.disabled = false;
+            startBtn.textContent = 'Restart';
+            
+            gameResult.innerHTML = `
+                <p style="color: #00ffff; font-size: 20px;">⏱️ 플레이 시간: ${timeString}</p>
+                <p style="color: #ff00ff; font-size: 24px; margin: 10px 0;">🏆 최종 점수: ${score}점</p>
+                <p style="color: #00d9ff; font-size: 18px;">${message}</p>
+            `;
+            rankingModal.style.display = 'flex';
+            nameInput.value = '';
+            nameInput.focus();
+        }
+
+        // 게임 루프
+        let frameCount = 0;
+        function gameLoop() {
+            if (!gameRunning) {
+                // 대기 화면 애니메이션
+                stars.rotation.y += 0.0002;
+                renderer.render(scene, camera);
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+
+            updatePlayer();
+            updateObstacles();
+
+            if (checkCollision()) {
+                gameOver();
+            }
+
+            const spawnInterval = Math.max(30, 45 - Math.floor(score / 5));
+            
+            frameCount++;
+            if (frameCount % spawnInterval === 0) {
+                createObstacle();
+            }
+
+            // 배경 회전
+            stars.rotation.y += 0.0005;
+            
+            // 조명 애니메이션
+            pointLight1.intensity = 1 + Math.sin(Date.now() * 0.002) * 0.3;
+            pointLight2.intensity = 1 + Math.cos(Date.now() * 0.002) * 0.3;
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 게임 시작
+        function startGame() {
+            score = 0;
+            frameCount = 0;
+            player.position.set(0, 0, 10);
+            playerVelocity = 0;
+            scoreBoard.textContent = '점수: 0';
+            gameStartTime = Date.now();
+            
+            // 기존 장애물 제거
+            obstacles.forEach(obstacle => scene.remove(obstacle));
+            obstacles.length = 0;
+            
+            gameRunning = true;
+            startBtn.disabled = true;
+        }
+
+        startBtn.addEventListener('click', startGame);
+
+        // 점수 저장
+        submitBtn.addEventListener('click', () => {
+            const name = nameInput.value.trim();
+            if (name === '') {
+                alert('이름을 입력해주세요!');
+                return;
+            }
+            
+            currentPlayerName = name;
+            const minutes = Math.floor(gameTime / 60);
+            const seconds = gameTime % 60;
+            const timeString = minutes > 0 ? `${minutes}분 ${seconds}초` : `${seconds}초`;
+            
+            saveScore(name, score, timeString);
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = '저장됨!';
+            
+            setTimeout(() => {
+                loadRankings(score);
+            }, 500);
+        });
+
+        closeBtn.addEventListener('click', () => {
+            rankingModal.style.display = 'none';
+            submitBtn.disabled = false;
+            submitBtn.textContent = '점수 저장';
+            rankingList.innerHTML = '';
+        });
+
+        nameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                submitBtn.click();
+            }
+        });
+
+        // 관리자 기능
+        const ADMIN_ID = 'admin';
+        const ADMIN_PW = 'admin';
+        let isAdminLoggedIn = false;
+
+        adminBtn.addEventListener('click', () => {
+            adminModal.style.display = 'flex';
+            if (isAdminLoggedIn) {
+                adminLogin.style.display = 'none';
+                adminPanel.style.display = 'block';
+                loadAdminRankings();
+            } else {
+                adminLogin.style.display = 'block';
+                adminPanel.style.display = 'none';
+                adminId.value = '';
+                adminPw.value = '';
+            }
+        });
+
+        adminLoginBtn.addEventListener('click', () => {
+            const inputId = adminId.value.trim();
+            const inputPw = adminPw.value.trim();
+
+            if (inputId === ADMIN_ID && inputPw === ADMIN_PW) {
+                isAdminLoggedIn = true;
+                adminLogin.style.display = 'none';
+                adminPanel.style.display = 'block';
+                loadAdminRankings();
+                alert('관리자 로그인 성공!');
+            } else {
+                alert('아이디 또는 비밀번호가 틀렸습니다.');
+            }
+        });
+
+        adminPw.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                adminLoginBtn.click();
+            }
+        });
+
+        adminLogoutBtn.addEventListener('click', () => {
+            isAdminLoggedIn = false;
+            adminLogin.style.display = 'block';
+            adminPanel.style.display = 'none';
+            adminModal.style.display = 'none';
+        });
+
+        adminCloseBtn.addEventListener('click', () => {
+            adminModal.style.display = 'none';
+        });
+
+        function loadAdminRankings() {
+            const scoresRef = ref(database, 'rankings');
+            
+            onValue(scoresRef, (snapshot) => {
+                const rankings = [];
+                snapshot.forEach((childSnapshot) => {
+                    rankings.push({
+                        key: childSnapshot.key,
+                        ...childSnapshot.val()
+                    });
+                });
+                
+                rankings.sort((a, b) => b.score - a.score);
+                displayAdminRankings(rankings);
+            }, { onlyOnce: true });
+        }
+
+        function displayAdminRankings(rankings) {
+            adminRankingList.innerHTML = '<h3 style="color: #ff00ff; margin: 20px 0;">전체 랭킹 목록 (총 ' + rankings.length + '개)</h3>';
+            
+            if (rankings.length === 0) {
+                adminRankingList.innerHTML += '<p style="color: #aaa;">등록된 기록이 없습니다.</p>';
+                return;
+            }
+
+            rankings.forEach((rank, index) => {
+                const rankItem = document.createElement('div');
+                rankItem.className = 'adminRankItem';
+                
+                rankItem.innerHTML = `
+                    <div style="flex: 1;">
+                        <span style="color: #ff00ff; font-weight: bold;">${index + 1}위</span>
+                        <span style="color: #00ffff; margin: 0 10px;">${rank.name}</span>
+                        <span style="color: #fff; font-weight: bold;">${rank.score}점</span>
+                        <span style="color: #aaa; margin-left: 10px; font-size: 12px;">${rank.time}</span>
+                    </div>
+                    <button class="deleteBtn" data-key="${rank.key}">삭제</button>
+                `;
+                
+                adminRankingList.appendChild(rankItem);
+            });
+
+            document.querySelectorAll('.deleteBtn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const key = e.target.getAttribute('data-key');
+                    deleteRanking(key);
+                });
+            });
+        }
+
+        function deleteRanking(key) {
+            if (confirm('이 기록을 삭제하시겠습니까?')) {
+                const rankRef = ref(database, 'rankings/' + key);
+                remove(rankRef)
+                    .then(() => {
+                        alert('삭제되었습니다!');
+                        loadAdminRankings();
+                    })
+                    .catch((error) => {
+                        alert('삭제 실패: ' + error.message);
+                    });
+            }
+        }
+
+        deleteAllBtn.addEventListener('click', () => {
+            if (confirm('⚠️ 정말로 모든 랭킹 기록을 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다!')) {
+                if (confirm('⚠️ 다시 한 번 확인합니다. 모든 기록을 삭제하시겠습니까?')) {
+                    const rankingsRef = ref(database, 'rankings');
+                    remove(rankingsRef)
+                        .then(() => {
+                            alert('모든 기록이 삭제되었습니다!');
+                            loadAdminRankings();
+                        })
+                        .catch((error) => {
+                            alert('삭제 실패: ' + error.message);
+                        });
+                }
+            }
+        });
+
+        // 창 크기 조절
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 게임 루프 시작
+        gameLoop();
+    </script>
+</body>
+</html>
